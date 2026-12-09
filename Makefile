@@ -11,4 +11,4 @@ verify: build
 	python3 scripts/dev.py --verify
 
 dev: build
-	python3 scripts/dev.py --port 8080
+	python3 scripts/dev.py

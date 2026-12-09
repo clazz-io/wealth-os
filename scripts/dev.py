@@ -1,7 +1,6 @@
 """Run the packaged app with its own disposable, loopback-only PostgreSQL cluster."""
 import argparse
 import hashlib
-import json
 import os
 from pathlib import Path
 import secrets
@@ -18,9 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 JAR = ROOT / "backend/target/wealth-os-0.1.0.jar"
 
 
-def available_port():
+def available_port(requested=0):
     with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
+        sock.bind(("127.0.0.1", requested))
         return sock.getsockname()[1]
 
 
@@ -39,7 +38,7 @@ def http(base, path, token=None, extra=None):
 class Instance:
     def __init__(self, state, port):
         self.state = state
-        self.port = port or available_port()
+        self.port = available_port(port or 0)
         self.base = f"http://127.0.0.1:{self.port}"
         self.pg_port = available_port()
         while self.pg_port == self.port:
@@ -175,7 +174,8 @@ def main():
                 path.chmod(0o600)
                 print(f"Workstation: {instance.base}\nTemporary 8-hour token file: {path}\n"
                       "Ctrl-C stops this disposable instance.", flush=True)
-                instance.java.wait()
+                if instance.java.wait() != 0:
+                    raise RuntimeError("The development server exited unexpectedly.")
         except KeyboardInterrupt:
             pass
         finally:
