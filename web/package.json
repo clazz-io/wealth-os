@@ -1,0 +1,23 @@
+{
+  "name": "wealth-os-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "contract": "redocly lint ../contracts/m0.yaml && openapi-typescript ../contracts/m0.yaml -o src/api.d.ts",
+    "build": "npm run contract && tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "openapi-fetch": "0.14.0"
+  },
+  "devDependencies": {
+    "@redocly/cli": "2.88.0",
+    "openapi-typescript": "7.13.0",
+    "playwright-core": "1.65.2",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

@@ -1,0 +1,56 @@
+package cn.wealthos.identity;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+@Component
+public final class BearerAuthentication extends OncePerRequestFilter {
+    public static final String PRINCIPAL = "cn.wealthos.authenticatedPrincipal";
+    private static final Pattern TOKEN = Pattern.compile("Bearer ([A-Za-z0-9_-]{43})",
+        Pattern.CASE_INSENSITIVE);
+    private final JdbcTemplate jdbc;
+
+    BearerAuthentication(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
+                                   FilterChain chain) throws IOException, ServletException {
+        response.setHeader("Referrer-Policy", "no-referrer");
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        response.setHeader("Content-Security-Policy",
+            "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+        if (request.getServletPath().startsWith("/api/")) {
+            response.setHeader("Cache-Control", "no-store");
+            String header = request.getHeader("Authorization");
+            var match = TOKEN.matcher(header == null ? "" : header);
+            UUID id = match.matches() ? jdbc.queryForObject("select wealth.authenticate(?)",
+                UUID.class, sha256(match.group(1))) : null;
+            if (id == null) {
+                response.setHeader("WWW-Authenticate", "Bearer");
+                response.setStatus(401);
+                return;
+            }
+            request.setAttribute(PRINCIPAL, id);
+        }
+        chain.doFilter(request, response);
+    }
+
+    private static byte[] sha256(String token) {
+        try {
+            return MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.US_ASCII));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

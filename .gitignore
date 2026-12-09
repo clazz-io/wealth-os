@@ -1,0 +1,7 @@
+/backend/target/
+/web/node_modules/
+/web/dist/
+/web/src/api.d.ts
+**/__pycache__/
+.DS_Store
+.env*

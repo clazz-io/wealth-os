@@ -1,0 +1,17 @@
+:root { color-scheme: light; font-family: Inter, system-ui, sans-serif; color: #182b24; background: #f5f6ef; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { padding: 1.15rem max(6vw,1.25rem); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #cbd1c6; }
+header strong { font-family: Georgia,serif; font-size: 1.7rem; letter-spacing: -.07em; }
+header span, #message { font-size: .88rem; color: #415a4b; }
+main { width: min(100% - 2.5rem, 44rem); margin: clamp(3rem,12vh,7rem) auto; }
+h1 { font-weight: 600; letter-spacing: -.04em; font-size: clamp(2.15rem,6vw,3.4rem); margin: 0 0 2.4rem; }
+label { display: block; margin-bottom: .65rem; }
+.entry, #spaces { display: flex; gap: .7rem; flex-wrap: wrap; }
+input,button { border-radius: 6px; padding: .8rem 1rem; font: inherit; }
+input { flex: 1 1 14rem; min-width: 0; border: 1px solid #94a69a; }
+button { cursor: pointer; background: #183e32; color: white; border: 1px solid #183e32; }
+button:focus-visible,input:focus-visible { outline: 3px solid #ae6b26; outline-offset: 3px; }
+#logout { color: #183e32; background: transparent; }
+#message { min-height: 1.5rem; }
+@media(max-width:420px) { .entry > * { width: 100%; } }

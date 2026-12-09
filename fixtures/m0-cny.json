@@ -1,0 +1,149 @@
+{
+  "description": "独立重建的 M0 合成样例。币种 CNY，金额单位分，借正贷负；生活流动资金包含银行及钱包，证券资金计入资产。",
+  "accounts": {
+    "bank": "ASSET",
+    "wallet": "ASSET",
+    "brokerage": "ASSET",
+    "card": "LIABILITY",
+    "opening": "EQUITY",
+    "salary": "INCOME",
+    "groceries": "EXPENSE",
+    "dining": "EXPENSE",
+    "travel": "EXPENSE",
+    "interest": "EXPENSE"
+  },
+  "events": [
+    {
+      "id": "opening-balance",
+      "postings": [
+        ["bank", 1000000],
+        ["wallet", 50000],
+        ["opening", -1050000]
+      ],
+      "consumption_fen": 0,
+      "liquid_delta_fen": 1050000
+    },
+    {
+      "id": "salary",
+      "postings": [
+        ["bank", 800000],
+        ["salary", -800000]
+      ],
+      "consumption_fen": 0,
+      "liquid_delta_fen": 800000
+    },
+    {
+      "id": "card-purchase",
+      "postings": [
+        ["groceries", 100000],
+        ["card", -100000]
+      ],
+      "consumption_fen": 100000,
+      "liquid_delta_fen": 0
+    },
+    {
+      "id": "card-refund",
+      "postings": [
+        ["card", 20000],
+        ["groceries", -20000]
+      ],
+      "consumption_fen": -20000,
+      "liquid_delta_fen": 0
+    },
+    {
+      "id": "card-repayment",
+      "postings": [
+        ["card", 80000],
+        ["bank", -80000]
+      ],
+      "consumption_fen": 0,
+      "liquid_delta_fen": -80000
+    },
+    {
+      "id": "wallet-transfer",
+      "postings": [
+        ["wallet", 100000],
+        ["bank", -100000]
+      ],
+      "consumption_fen": 0,
+      "liquid_delta_fen": 0
+    },
+    {
+      "id": "brokerage-funding",
+      "postings": [
+        ["brokerage", 200000],
+        ["bank", -200000]
+      ],
+      "consumption_fen": 0,
+      "liquid_delta_fen": -200000
+    },
+    {
+      "id": "interest-paid",
+      "postings": [
+        ["interest", 10000],
+        ["bank", -10000]
+      ],
+      "consumption_fen": 0,
+      "liquid_delta_fen": -10000
+    },
+    {
+      "id": "wallet-meal",
+      "postings": [
+        ["dining", 8000],
+        ["wallet", -8000]
+      ],
+      "consumption_fen": 8000,
+      "liquid_delta_fen": -8000
+    },
+    {
+      "id": "train-trip",
+      "postings": [
+        ["travel", 6000],
+        ["bank", -6000]
+      ],
+      "consumption_fen": 6000,
+      "liquid_delta_fen": -6000
+    },
+    {
+      "id": "bank-groceries",
+      "postings": [
+        ["groceries", 40000],
+        ["bank", -40000]
+      ],
+      "consumption_fen": 40000,
+      "liquid_delta_fen": -40000
+    },
+    {
+      "id": "wallet-groceries",
+      "postings": [
+        ["groceries", 20000],
+        ["wallet", -20000]
+      ],
+      "consumption_fen": 20000,
+      "liquid_delta_fen": -20000
+    }
+  ],
+  "expected_balances_fen": {
+    "bank": 1364000,
+    "wallet": 122000,
+    "brokerage": 200000,
+    "card": 0,
+    "opening": -1050000,
+    "salary": -800000,
+    "groceries": 140000,
+    "dining": 8000,
+    "travel": 6000,
+    "interest": 10000
+  },
+  "expected_metrics_fen": {
+    "income": 800000,
+    "consumption": 154000,
+    "financial_fees": 10000,
+    "liquid_assets": 1486000,
+    "liquid_change_excluding_opening": 436000,
+    "investment_assets": 200000,
+    "liabilities": 0,
+    "net_worth": 1686000,
+    "surplus": 636000
+  }
+}

@@ -1,0 +1,115 @@
+openapi: 3.1.0
+info:
+  title: WealthOS M0
+  version: 0.1.0
+  description: M0 工程基线，公开健康探针和需认证的空间只读接口。
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: /
+security:
+  - bearer: []
+paths:
+  /health/live:
+    get:
+      operationId: liveness
+      summary: 检查 HTTP 进程
+      security: []
+      responses:
+        '200':
+          $ref: '#/components/responses/Healthy'
+        '406':
+          description: Requested response media type unavailable
+        '500':
+          description: Unexpected server error
+  /health/ready:
+    get:
+      operationId: readiness
+      summary: 检查运行角色能否读取预期数据库版本
+      security: []
+      responses:
+        '200':
+          $ref: '#/components/responses/Healthy'
+        '503':
+          description: Migration or database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '406':
+          description: Requested response media type unavailable
+        '500':
+          description: Unexpected server error
+  /api/v1/spaces:
+    get:
+      operationId: listSpaces
+      summary: 列出当前身份可访问的空间
+      responses:
+        '200':
+          description: Accessible spaces
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Space'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /api/v1/spaces/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getSpace
+      summary: 读取一个有权访问的空间
+      responses:
+        '200':
+          description: Space
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Space'
+        '400':
+          description: Invalid UUID
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          description: Space unavailable to this principal
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  responses:
+    Healthy:
+      description: Service available
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Health'
+    Unauthenticated:
+      description: Missing, invalid, expired or revoked access token
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN]
+    Space:
+      type: object
+      required: [id, name, kind]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        kind: { type: string, enum: [PERSONAL, FAMILY] }

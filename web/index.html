@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#183e32"><title>WealthOS · 我的空间</title>
+  <link rel="icon" href="/app.svg"><link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <header><strong>WealthOS</strong><span role="status" id="health">正在检查服务</span></header>
+  <main>
+    <h1>我的空间</h1>
+    <form id="login">
+      <label for="token">开发访问令牌</label>
+      <div class="entry"><input type="password" id="token" autocomplete="off" required>
+        <button>进入工作台</button></div>
+    </form>
+    <section id="workspace" hidden>
+      <div id="spaces"></div><p id="detail"></p><button id="logout">退出工作台</button>
+    </section>
+    <p role="status" id="message"></p>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body></html>
