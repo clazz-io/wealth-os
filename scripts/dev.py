@@ -1,6 +1,7 @@
 """Run the packaged app with its own disposable, loopback-only PostgreSQL cluster."""
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import secrets
@@ -14,7 +15,7 @@ from urllib.request import Request, urlopen
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-JAR = ROOT / "backend/target/wealth-os-0.1.0.jar"
+JAR = ROOT / "backend/target/wealth-os-0.2.0.jar"
 
 
 def available_port(requested=0):
@@ -23,12 +24,15 @@ def available_port(requested=0):
         return sock.getsockname()[1]
 
 
-def http(base, path, token=None, extra=None):
+def http(base, path, token=None, extra=None, payload=None):
     headers = dict(extra or {})
     if token:
         headers["Authorization"] = "Bearer " + token
+    body = None if payload is None else json.dumps(payload).encode()
+    if body is not None:
+        headers["Content-Type"] = "application/json"
     try:
-        response = urlopen(Request(base + path, headers=headers), timeout=8)
+        response = urlopen(Request(base + path, data=body, headers=headers), timeout=12)
     except HTTPError as error:
         response = error
     with response:
@@ -111,7 +115,7 @@ GRANT CONNECT ON DATABASE wealth TO wealth_app;
 BEGIN;
 INSERT INTO wealth.principal VALUES (:'subject');
 INSERT INTO wealth.space VALUES (:'space', :'label', :'kind');
-INSERT INTO wealth.membership VALUES (:'space', :'subject');
+INSERT INTO wealth.membership(space_id,principal_id,can_post) VALUES (:'space', :'subject',true);
 INSERT INTO wealth.access_token VALUES (decode(:'digest','hex'), :'subject', now()+interval '8 hours', NULL);
 COMMIT;
 """, variables=dict(SUBJECT=principal, SPACE=space, LABEL=name, KIND=kind,
@@ -153,12 +157,12 @@ COMMIT;
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--verify", action="store_true", help="run M0 acceptance then exit")
+    parser.add_argument("--verify", action="store_true", help="run ledger acceptance then exit")
     parser.add_argument("--port", type=int, help="HTTP port; defaults to an available local port")
     args = parser.parse_args()
     if not JAR.is_file():
         parser.error("Build the frontend and backend first (make build).")
-    with tempfile.TemporaryDirectory(prefix="wealth-m0-", dir="/tmp") as directory:
+    with tempfile.TemporaryDirectory(prefix="wealth-m1-", dir="/tmp") as directory:
         instance = Instance(Path(directory), args.port)
         try:
             instance.create_database()
@@ -169,6 +173,8 @@ def main():
                 from acceptance import verify
                 verify(instance, identity)
             else:
+                from synthetic import load_synthetic
+                load_synthetic(instance.base, identity)
                 path = instance.state/"dev-token"
                 path.write_text(identity[0])
                 path.chmod(0o600)

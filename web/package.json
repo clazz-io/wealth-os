@@ -1,13 +1,13 @@
 {
   "name": "wealth-os-web",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=22.12"
   },
   "scripts": {
-    "contract": "redocly lint ../contracts/m0.yaml && openapi-typescript ../contracts/m0.yaml -o src/api.d.ts",
+    "contract": "redocly lint ../contracts/m1.yaml && openapi-typescript ../contracts/m1.yaml -o src/api.d.ts",
     "build": "npm run contract && tsc --noEmit && vite build"
   },
   "dependencies": {

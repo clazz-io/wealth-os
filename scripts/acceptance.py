@@ -8,30 +8,18 @@ import subprocess
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 
-from check_golden_ledger import FIXTURE, check
+from check_golden_ledger import check
+from synthetic import load_synthetic
+from ledger_acceptance import verify_report, verify_writes, verify_upgrade
 from dev import ROOT, http
 
 
-def ledger(db, space, other):
-    fixture = json.loads(FIXTURE.read_text())
-    db.sql(r"""
-\getenv sp SPACE
-\getenv fixture FIXTURE
-BEGIN;
-INSERT INTO wealth.account
-SELECT :'sp',key,value FROM jsonb_each_text(:'fixture'::jsonb->'accounts');
-INSERT INTO wealth.event(space_id,id,source_ref,booked_on)
-SELECT :'sp',event->>'id','m0-fixture/'||(event->>'id'), date '2026-01-01'+(ord-1)::int
-FROM jsonb_array_elements(:'fixture'::jsonb->'events') WITH ORDINALITY e(event,ord);
-INSERT INTO wealth.posting
-SELECT :'sp',event->>'id',n,line->>0,(line->>1)::bigint
-FROM jsonb_array_elements(:'fixture'::jsonb->'events') e(event)
-CROSS JOIN LATERAL jsonb_array_elements(event->'postings') WITH ORDINALITY p(line,n);
-COMMIT;
-""", variables={"SPACE": space, "FIXTURE": json.dumps(fixture)})
-    rows = db.sql(f"""SELECT e.id,p.account_id,p.amount_fen FROM wealth.event e
+def ledger(db, identity, other):
+    space=identity[2]
+    fixture,ids=load_synthetic(db.base,identity)
+    rows = db.sql(f"""SELECT substring(e.source_ref from 11),p.account_id,p.amount_fen FROM wealth.event e
         JOIN wealth.posting p ON (p.space_id,p.event_id)=(e.space_id,e.id)
-        WHERE e.space_id='{space}' AND e.source_ref='m0-fixture/'||e.id
+        WHERE e.space_id='{space}' AND e.source_ref LIKE 'synthetic/%'
         ORDER BY e.booked_on,p.line_no""")
     posted = defaultdict(list)
     for line in rows.splitlines():
@@ -46,13 +34,15 @@ COMMIT;
     db.sql("BEGIN;" + event + posting + f"INSERT INTO wealth.posting VALUES ('{space}','bad',2,'bank',-99);"
            + "COMMIT;", expect="23514")
     db.sql("BEGIN;" + event + posting.replace("100);", "0);") + "COMMIT;", expect="23514")
-    db.sql(event_sql + f"VALUES ('{space}','repeat','m0-fixture/card-purchase',CURRENT_DATE)", expect="23505")
+    db.sql(event_sql + f"VALUES ('{space}','repeat','synthetic/card-purchase',CURRENT_DATE)", expect="23505")
     db.sql(f"UPDATE wealth.posting SET amount_fen=1 WHERE space_id='{space}'", expect="23514")
     db.sql(f"DELETE FROM wealth.event WHERE space_id='{space}'", expect="23514")
-    db.sql(f"INSERT INTO wealth.posting VALUES ('{space}','salary',3,'bank',1)", expect="23514")
+    db.sql(f"""INSERT INTO wealth.posting VALUES ('{space}','{ids["salary"]}',3,'bank',1)""", expect="23514")
     db.sql("BEGIN;" + event.replace(space, other) + posting.replace(space, other) + "COMMIT;", expect="23503")
     assert db.sql("select count(*) from wealth.event") == str(len(fixture["events"]))
+    verify_report(db,identity,fixture,ids)
     print("PASS commit-time balance, empty/zero postings, trace uniqueness, immutable entries, cross-space FK")
+    return ids
 
 
 def permissions(db, identity, alternate):
@@ -104,12 +94,14 @@ def permissions(db, identity, alternate):
 
 
 def verify(db, identity):
+    verify_upgrade(db)
     alternate = db.issue("另一个合成家庭", "FAMILY")
     db.migrate()
-    assert db.sql("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank").splitlines() == ["1", "2"]
+    assert db.sql("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank").splitlines() == ["1", "2", "3"]
     print("PASS Flyway first migration, checksum validation and repeat run")
-    ledger(db, identity[2], alternate[2])
+    ids=ledger(db, identity, alternate[2])
     permissions(db, identity, alternate)
+    verify_writes(db,identity,ids)
     for path, content in (("/", "我的空间"), ("/manifest.webmanifest", "standalone"), ("/app.svg", "<svg")):
         status, _, body = http(db.base, path)
         assert status == 200 and content in body.decode()

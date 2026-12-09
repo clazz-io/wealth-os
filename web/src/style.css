@@ -15,3 +15,18 @@ button:focus-visible,input:focus-visible { outline: 3px solid #ae6b26; outline-o
 #logout { color: #183e32; background: transparent; }
 #message { min-height: 1.5rem; }
 @media(max-width:420px) { .entry > * { width: 100%; } }
+
+#ledger { margin: 2rem 0; }
+#ledger h2 { margin: 1.8rem 0 .75rem; font-size: 1.3rem; }
+.dates { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin-bottom: 1rem; }
+.dates label { margin: 0; font-size: .85rem; }
+.dates input { display: block; padding: .45rem; max-width: 100%; }
+.totals, .balances { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
+.ledger-item { display: grid; text-align: left; align-content: start; gap: .4rem; color: #183e32; background: #fff; border-color: #cbd1c6; overflow-wrap: anywhere; }
+.ledger-item span, .ledger-item small { font-size: .85rem; }
+.totals .ledger-item:first-child { grid-column: 1/-1; background: #183e32; color: #fff; padding: 1.4rem; }
+.totals .ledger-item:first-child strong { font-size: 2rem; }
+.ledger-item strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.contribution { width: 100%; text-align: left; color: #183e32; background: #fff; margin: .2rem 0; border-color: #cbd1c6; overflow-wrap: anywhere; }
+#ledger article { overflow-wrap: anywhere; padding: 1rem; margin: 1rem 0; border-left: 3px solid #41694c; }
+#ledger article h3 { margin-top: 0; }

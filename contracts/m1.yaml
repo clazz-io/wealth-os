@@ -1,0 +1,604 @@
+openapi: 3.1.0
+info:
+  title: WealthOS Financial Core
+  version: 0.2.0
+  description: 所有金额为人民币分的整数字符串，凭证借正贷负。
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: /
+security:
+  - bearer: []
+paths:
+  /health/live:
+    $ref: ./m0.yaml#/paths/~1health~1live
+  /health/ready:
+    $ref: ./m0.yaml#/paths/~1health~1ready
+  /api/v1/spaces:
+    $ref: ./m0.yaml#/paths/~1api~1v1~1spaces
+  /api/v1/spaces/{id}:
+    $ref: ./m0.yaml#/paths/~1api~1v1~1spaces~1{id}
+  /api/v1/spaces/{space}/accounts:
+    parameters:
+      - name: space
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listAccounts
+      summary: 读取空间内科目及期初声明
+      responses:
+        '200':
+          description: 读取成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Account'
+        '400':
+          description: 参数无效
+        '401':
+          $ref: ./m0.yaml#/components/responses/Unauthenticated
+        '404':
+          description: 空间或凭证不可见
+        '409':
+          description: 账本版本已变化，请刷新总览
+    post:
+      operationId: registerAccount
+      summary: 以科目 ID 幂等注册账户和报表分类
+      responses:
+        '200':
+          description: 相同请求重试，返回原有记录
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '400':
+          description: 参数无效
+        '401':
+          $ref: ./m0.yaml#/components/responses/Unauthenticated
+        '403':
+          description: 可读成员缺少记账权限
+        '404':
+          description: 空间或凭证不可见
+        '409':
+          description: 来源标识、科目定义或冲销关联冲突
+        '422':
+          description: 账务校验失败
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountInput'
+  /api/v1/spaces/{space}/events:
+    parameters:
+      - name: space
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getEvent
+      summary: 读取凭证、来源、冲销关系和全部分录
+      parameters:
+        - name: eventId
+          in: query
+          schema:
+            type: string
+          required: true
+        - name: version
+          in: query
+          schema:
+            type: string
+            pattern: '^[0-9]+$'
+          required: false
+      responses:
+        '200':
+          description: 读取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+        '400':
+          description: 参数无效
+        '401':
+          $ref: ./m0.yaml#/components/responses/Unauthenticated
+        '404':
+          description: 空间或凭证不可见
+        '409':
+          description: 账本版本已变化，请刷新总览
+    post:
+      operationId: postEvent
+      summary: 按空间和 sourceRef 幂等提交复式凭证
+      responses:
+        '200':
+          description: 相同请求重试，返回原有记录
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '400':
+          description: 参数无效
+        '401':
+          $ref: ./m0.yaml#/components/responses/Unauthenticated
+        '403':
+          description: 可读成员缺少记账权限
+        '404':
+          description: 空间或凭证不可见
+        '409':
+          description: 来源标识、科目定义或冲销关联冲突
+        '422':
+          description: 账务校验失败
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Entry'
+  /api/v1/spaces/{space}/reversals:
+    parameters:
+      - name: space
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: reverseEvent
+      summary: 追加对原凭证的全额反向分录
+      responses:
+        '200':
+          description: 相同请求重试，返回原有记录
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '400':
+          description: 参数无效
+        '401':
+          $ref: ./m0.yaml#/components/responses/Unauthenticated
+        '403':
+          description: 可读成员缺少记账权限
+        '404':
+          description: 空间或凭证不可见
+        '409':
+          description: 来源标识、科目定义或冲销关联冲突
+        '422':
+          description: 账务校验失败
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reversal'
+  /api/v1/spaces/{space}/report:
+    parameters:
+      - name: space
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getReport
+      summary: 按区间计算流量，按结束日计算余额；省略日期时使用最近记账月份
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+          required: false
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+          required: false
+      responses:
+        '200':
+          description: 读取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+        '400':
+          description: 参数无效
+        '401':
+          $ref: ./m0.yaml#/components/responses/Unauthenticated
+        '404':
+          description: 空间或凭证不可见
+        '409':
+          description: 账本版本已变化，请刷新总览
+  /api/v1/spaces/{space}/evidence:
+    parameters:
+      - name: space
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listContributions
+      summary: 在指定报表版本查询指标或账户的贡献事件，每页 50 笔
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+          required: true
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+          required: true
+        - name: version
+          in: query
+          schema:
+            type: string
+            pattern: '^[0-9]+$'
+          required: true
+        - name: metric
+          in: query
+          schema:
+            type: string
+            enum:
+              - income
+              - consumption
+              - credit_consumption
+              - financial_fees
+              - liquid_assets
+              - liquid_change_excluding_opening
+              - investment_assets
+              - liabilities
+              - net_worth
+              - surplus
+              - account
+          required: true
+        - name: accountId
+          in: query
+          schema:
+            type: string
+          required: false
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+          required: false
+      responses:
+        '200':
+          description: 读取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evidence'
+        '400':
+          description: 参数无效
+        '401':
+          $ref: ./m0.yaml#/components/responses/Unauthenticated
+        '404':
+          description: 空间或凭证不可见
+        '409':
+          description: 账本版本已变化，请刷新总览
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Group:
+      type: string
+      enum:
+        - LIQUID
+        - INVESTMENT
+        - OTHER_ASSET
+        - CREDIT_CARD
+        - DEBT
+        - CAPITAL
+        - REVENUE
+        - CONSUMPTION
+        - FINANCE_FEE
+    Metric:
+      type: string
+      enum:
+        - income
+        - consumption
+        - credit_consumption
+        - financial_fees
+        - liquid_assets
+        - liquid_change_excluding_opening
+        - investment_assets
+        - liabilities
+        - net_worth
+        - surplus
+    AccountInput:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - label
+        - group
+      properties:
+        id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+        label:
+          type: string
+          minLength: 1
+          maxLength: 100
+        group:
+          $ref: '#/components/schemas/Group'
+        openingOn:
+          type:
+            - string
+            - 'null'
+          format: date
+        openingFen:
+          type:
+            - string
+            - 'null'
+          pattern: ^(0|-?[1-9][0-9]*)$
+    Account:
+      type: object
+      required:
+        - id
+        - label
+        - group
+        - openingOn
+        - openingFen
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        group:
+          type: string
+        openingOn:
+          type:
+            - string
+            - 'null'
+          format: date
+        openingFen:
+          type:
+            - string
+            - 'null'
+          pattern: ^(0|-?[1-9][0-9]*)$
+    Posting:
+      type: object
+      additionalProperties: false
+      required:
+        - accountId
+        - amountFen
+      properties:
+        accountId:
+          type: string
+        amountFen:
+          type: string
+          pattern: '^-?[1-9][0-9]{0,18}$'
+          description: 带符号 64 位整数范围内的非零人民币分。
+    Entry:
+      type: object
+      additionalProperties: false
+      required:
+        - sourceRef
+        - bookedOn
+        - label
+        - kind
+        - postings
+      properties:
+        sourceRef:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 空间内唯一，不含首尾空格。
+        bookedOn:
+          type: string
+          format: date
+        label:
+          type: string
+          minLength: 1
+          maxLength: 120
+        kind:
+          type: string
+          enum:
+            - OPENING
+            - JOURNAL
+        postings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Posting'
+          minItems: 2
+          maxItems: 100
+    Reversal:
+      type: object
+      additionalProperties: false
+      required:
+        - sourceRef
+        - bookedOn
+        - label
+        - originalId
+      properties:
+        sourceRef:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 空间内唯一，不含首尾空格。
+        bookedOn:
+          type: string
+          format: date
+        label:
+          type: string
+          minLength: 1
+          maxLength: 120
+        originalId:
+          type: string
+    Receipt:
+      type: object
+      required:
+        - id
+        - created
+      properties:
+        id:
+          type: string
+        created:
+          type: boolean
+    Event:
+      type: object
+      required:
+        - id
+        - sourceRef
+        - bookedOn
+        - label
+        - kind
+        - reversesId
+        - reversedBy
+        - postings
+      properties:
+        id:
+          type: string
+        sourceRef:
+          type: string
+        bookedOn:
+          type: string
+          format: date
+        label:
+          type: string
+        kind:
+          type: string
+        reversesId:
+          type:
+            - string
+            - 'null'
+        reversedBy:
+          type:
+            - string
+            - 'null'
+        postings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Posting'
+    Balance:
+      type: object
+      required:
+        - id
+        - name
+        - accountClass
+        - group
+        - signedFen
+        - openingKnown
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        accountClass:
+          type: string
+        group:
+          type: string
+        signedFen:
+          type:
+            - string
+            - 'null'
+          pattern: ^(0|-?[1-9][0-9]*)$
+        openingKnown:
+          type: boolean
+    Total:
+      type: object
+      required:
+        - metric
+        - amountFen
+        - gaps
+      properties:
+        metric:
+          $ref: '#/components/schemas/Metric'
+        amountFen:
+          type:
+            - string
+            - 'null'
+          pattern: ^(0|-?[1-9][0-9]*)$
+        gaps:
+          type: array
+          items:
+            type: string
+    Report:
+      type: object
+      required:
+        - from
+        - to
+        - version
+        - metrics
+        - accounts
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        version:
+          type: string
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/Total'
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Balance'
+    Contribution:
+      type: object
+      required:
+        - eventId
+        - bookedOn
+        - label
+        - amountFen
+      properties:
+        eventId:
+          type: string
+        bookedOn:
+          type: string
+          format: date
+        label:
+          type: string
+        amountFen:
+          type: string
+          pattern: ^(0|-?[1-9][0-9]*)$
+    Evidence:
+      type: object
+      required:
+        - items
+        - hasMore
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contribution'
+        hasMore:
+          type: boolean

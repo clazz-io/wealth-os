@@ -1,3 +1,4 @@
+import { LedgerView } from "./ledger";
 import createClient from "openapi-fetch";
 import type { paths } from "./api";
 
@@ -8,6 +9,7 @@ const field = byId<HTMLInputElement>("token");
 const workspace = byId("workspace");
 const spaces = byId("spaces");
 const detail = byId("detail");
+const ledger = byId("ledger");
 const message = byId("message");
 let session = "";
 let generation = 0;
@@ -20,6 +22,7 @@ function signOut() {
   login.hidden = false;
   spaces.replaceChildren();
   detail.textContent = "";
+  ledger.replaceChildren();
   message.textContent = "";
 }
 
@@ -53,6 +56,8 @@ login.addEventListener("submit", async event => {
 });
 
 async function openSpace(id: string) {
+  ledger.replaceChildren();
+  detail.textContent = "";
   const current = ++generation;
   try {
     const { data, response } = await client.GET("/api/v1/spaces/{id}", {
@@ -61,6 +66,13 @@ async function openSpace(id: string) {
     if (current !== generation) return;
     if (response.status === 401) { signOut(); message.textContent = "请重新输入令牌。"; return; }
     detail.textContent = data ? data.name + " · " + (data.kind === "FAMILY" ? "家庭空间" : "个人空间") : "该空间暂不可访问。";
+    if (data) {
+      const panel=document.createElement("section");
+      ledger.append(panel);
+      await new LedgerView(panel,client,id,{Authorization:"Bearer "+session},()=>{
+        signOut(); message.textContent="请重新输入令牌。";
+      }).load();
+    }
   } catch {
     if (current === generation) detail.textContent = "读取失败，请重试。";
   }
