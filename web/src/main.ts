@@ -1,3 +1,4 @@
+import { addStatementImport } from "./statements";
 import { LedgerView } from "./ledger";
 import createClient from "openapi-fetch";
 import type { paths } from "./api";
@@ -67,11 +68,14 @@ async function openSpace(id: string) {
     if (response.status === 401) { signOut(); message.textContent = "请重新输入令牌。"; return; }
     detail.textContent = data ? data.name + " · " + (data.kind === "FAMILY" ? "家庭空间" : "个人空间") : "该空间暂不可访问。";
     if (data) {
-      const panel=document.createElement("section");
-      ledger.append(panel);
-      await new LedgerView(panel,client,id,{Authorization:"Bearer "+session},()=>{
-        signOut(); message.textContent="请重新输入令牌。";
-      }).load();
+      const panel = document.createElement("section");
+      const headers = {Authorization: "Bearer " + session};
+      const expired = () => { signOut(); message.textContent = "请重新输入令牌。"; };
+      const report = new LedgerView(panel, client, id, headers, expired);
+      const statements = document.createElement("section");
+      ledger.append(statements, panel);
+      addStatementImport(statements, client, id, headers, () => void report.load(), expired);
+      await report.load();
     }
   } catch {
     if (current === generation) detail.textContent = "读取失败，请重试。";

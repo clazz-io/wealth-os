@@ -1,3 +1,4 @@
+import { money } from "./money";
 import type { Client } from "openapi-fetch";
 import type { components, paths } from "./api";
 
@@ -20,13 +21,6 @@ function action(label: string, click: () => void) {
   btn.addEventListener("click", click);
   return btn;
 }
-function money(value: string) {
-  const signed = BigInt(value);
-  const magnitude = signed < 0n ? -signed : signed;
-  return (signed < 0n ? "−¥" : "¥") + (magnitude / 100n).toLocaleString("zh-CN") +
-    "." + String(magnitude % 100n).padStart(2,"0");
-}
-
 export class LedgerView {
   private sequence = 0;
   private names = new Map<string,string>();

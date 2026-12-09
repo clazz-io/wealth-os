@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-JAR = ROOT / "backend/target/wealth-os-0.2.0.jar"
+JAR = ROOT / "backend/target/wealth-os-0.3.0.jar"
 
 
 def available_port(requested=0):
@@ -28,9 +28,9 @@ def http(base, path, token=None, extra=None, payload=None):
     headers = dict(extra or {})
     if token:
         headers["Authorization"] = "Bearer " + token
-    body = None if payload is None else json.dumps(payload).encode()
+    body = payload.encode() if isinstance(payload, str) else None if payload is None else json.dumps(payload).encode()
     if body is not None:
-        headers["Content-Type"] = "application/json"
+        headers.setdefault("Content-Type", "application/json")
     try:
         response = urlopen(Request(base + path, data=body, headers=headers), timeout=12)
     except HTTPError as error:
@@ -162,7 +162,7 @@ def main():
     args = parser.parse_args()
     if not JAR.is_file():
         parser.error("Build the frontend and backend first (make build).")
-    with tempfile.TemporaryDirectory(prefix="wealth-m1-", dir="/tmp") as directory:
+    with tempfile.TemporaryDirectory(prefix="wealth-m2-", dir="/tmp") as directory:
         instance = Instance(Path(directory), args.port)
         try:
             instance.create_database()

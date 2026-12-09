@@ -1,4 +1,4 @@
-name: WealthOS Financial Core
+name: WealthOS Statement Import
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -28,12 +28,12 @@ jobs:
         run: make verify
       - name: Checksum verified application
         working-directory: backend/target
-        run: sha256sum wealth-os-0.2.0.jar > SHA256SUMS
+        run: sha256sum wealth-os-0.3.0.jar > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wealth-os-m1
+          name: wealth-os-m2
           path: |
-            backend/target/wealth-os-0.2.0.jar
+            backend/target/wealth-os-0.3.0.jar
             backend/target/SHA256SUMS
           if-no-files-found: error
           retention-days: 14

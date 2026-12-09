@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from check_golden_ledger import check
 from synthetic import load_synthetic
+from statement_acceptance import verify_statements
 from ledger_acceptance import verify_report, verify_writes, verify_upgrade
 from dev import ROOT, http
 
@@ -97,11 +98,12 @@ def verify(db, identity):
     verify_upgrade(db)
     alternate = db.issue("另一个合成家庭", "FAMILY")
     db.migrate()
-    assert db.sql("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank").splitlines() == ["1", "2", "3"]
+    assert db.sql("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank").splitlines() == ["1", "2", "3", "4"]
     print("PASS Flyway first migration, checksum validation and repeat run")
     ids=ledger(db, identity, alternate[2])
     permissions(db, identity, alternate)
     verify_writes(db,identity,ids)
+    verify_statements(db,identity)
     for path, content in (("/", "我的空间"), ("/manifest.webmanifest", "standalone"), ("/app.svg", "<svg")):
         status, _, body = http(db.base, path)
         assert status == 200 and content in body.decode()
@@ -112,7 +114,7 @@ def verify(db, identity):
         raise RuntimeError("Set CHROME_BIN to the Chromium/Chrome executable for the browser smoke test.")
     subprocess.run(["node", "browser-test.mjs"], cwd=ROOT/"web", check=True,
                    env={**os.environ, "CHROME_BIN":chrome, "WEALTH_TEST_URL":db.base,
-                        "WEALTH_TEST_BEARER":identity[0]})
+                        "WEALTH_TEST_BEARER":identity[0], "WEALTH_TEST_SPACE":identity[2]})
     db.stop_database()
     assert http(db.base, "/health/ready")[0] == 503
     assert http(db.base, "/health/live")[0] == 200

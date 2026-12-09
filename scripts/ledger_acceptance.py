@@ -114,7 +114,7 @@ def verify_writes(db, golden, ids):
 
 
 def verify_upgrade(db):
-    """Apply the original DDL, commit legacy rows, then apply V3 as the migration owner."""
+    """Apply the original DDL, commit legacy rows, then apply V3 and V4 as the migration owner."""
     database="wealth_upgrade_check"
     db.sql("CREATE DATABASE wealth_upgrade_check OWNER wealth_owner",role="bootstrap",db="postgres")
     migrations=ROOT/"backend/src/main/resources/db/migration"
@@ -131,6 +131,8 @@ def verify_upgrade(db):
         INSERT INTO wealth.posting VALUES ('{sid}','old-id',1,'legacy-bank',123),('{sid}','old-id',2,'legacy-income',-123);
         COMMIT;""",db=database)
     db.sql((migrations/"V3__financial_core.sql").read_text(),db=database)
+    db.sql((migrations/"V4__statement_import.sql").read_text(),db=database)
+    assert db.sql("SELECT count(*) FROM wealth.statement_import",db=database)=="0"
     rows=db.sql("""SELECT can_post FROM wealth.membership;
         SELECT kind,source_ref FROM wealth.event;
         SELECT report_group,opening_on IS NULL FROM wealth.account WHERE id='legacy-bank';

@@ -1,0 +1,5 @@
+wealthos-v1,synthetic,february-demo,bank,2026-02-01,2026-02-28,1364000,1462000
+external_id,booked_on,label,amount_fen,counter_account_id
+sale-001,2026-02-05,"午餐, 工作日",-1000,dining
+sale-002,2026-02-05,"午餐, 工作日",-1000,
+pay-001,2026-02-10,合成工资,100000,salary

@@ -30,3 +30,10 @@ button:focus-visible,input:focus-visible { outline: 3px solid #ae6b26; outline-o
 .contribution { width: 100%; text-align: left; color: #183e32; background: #fff; margin: .2rem 0; border-color: #cbd1c6; overflow-wrap: anywhere; }
 #ledger article { overflow-wrap: anywhere; padding: 1rem; margin: 1rem 0; border-left: 3px solid #41694c; }
 #ledger article h3 { margin-top: 0; }
+
+#ledger details { padding: 1rem; border: 1px solid #cbd1c6; border-radius: 6px; background: #fff; overflow-wrap: anywhere; }
+#ledger details summary { cursor: pointer; font-weight: 600; }
+#ledger details input { max-width: 100%; padding-left: 0; border: 0; }
+#ledger details select { display: block; width: 100%; padding: .5rem; margin-top: .25rem; font: inherit; }
+#ledger details form p { margin: .6rem 0; }
+#ledger details button:disabled { opacity: .6; cursor: wait; }

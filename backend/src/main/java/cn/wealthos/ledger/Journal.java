@@ -2,11 +2,9 @@ package cn.wealthos.ledger;
 
 import static cn.wealthos.identity.BearerAuthentication.CREDENTIAL_DIGEST;
 import cn.wealthos.space.SpaceAccess;
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -108,20 +106,4 @@ class Journal {
 
     private static ResponseStatusException invalid() { return new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY); }
 
-    @ExceptionHandler(DataAccessException.class)
-    ResponseEntity<Void> handleDatabaseError(DataAccessException error) {
-        for (Throwable cause=error; cause!=null; cause=cause.getCause()) {
-            if (cause instanceof SQLException sql) {
-                int status = switch (sql.getSQLState()) {
-                    case "WX403" -> 403;
-                    case "WX404" -> 404;
-                    case "WX409" -> 409;
-                    case "WX422","22003","22P02","23514" -> 422;
-                    default -> 500;
-                };
-                if (status != 500) return ResponseEntity.status(status).build();
-            }
-        }
-        throw error;
-    }
 }
