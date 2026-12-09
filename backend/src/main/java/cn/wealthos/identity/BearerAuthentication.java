@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.UUID;
+import java.util.HexFormat;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -16,7 +16,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 @Component
 public final class BearerAuthentication extends OncePerRequestFilter {
-    public static final String PRINCIPAL = "cn.wealthos.authenticatedPrincipal";
+    public static final String CREDENTIAL_DIGEST = "cn.wealthos.credentialDigest";
     private static final Pattern TOKEN = Pattern.compile("Bearer ([A-Za-z0-9_-]{43})",
         Pattern.CASE_INSENSITIVE);
     private final JdbcTemplate jdbc;
@@ -34,14 +34,14 @@ public final class BearerAuthentication extends OncePerRequestFilter {
             response.setHeader("Cache-Control", "no-store");
             String header = request.getHeader("Authorization");
             var match = TOKEN.matcher(header == null ? "" : header);
-            UUID id = match.matches() ? jdbc.queryForObject("select wealth.authenticate(?)",
-                UUID.class, sha256(match.group(1))) : null;
-            if (id == null) {
+            byte[] digest = match.matches() ? sha256(match.group(1)) : null;
+            if (digest == null || !Boolean.TRUE.equals(jdbc.queryForObject(
+                    "select wealth.authenticate(?) is not null", Boolean.class, digest))) {
                 response.setHeader("WWW-Authenticate", "Bearer");
                 response.setStatus(401);
                 return;
             }
-            request.setAttribute(PRINCIPAL, id);
+            request.setAttribute(CREDENTIAL_DIGEST, HexFormat.of().formatHex(digest));
         }
         chain.doFilter(request, response);
     }

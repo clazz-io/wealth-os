@@ -34,12 +34,12 @@ python3 scripts/dev.py --port 8080        # 已构建后直接启动
 | `contracts/m0.yaml` | OpenAPI 3.1。含 live、ready、当前身份空间列表和空间详情四个 GET 操作。 |
 | `fixtures/m0-cny.json` | 人工设定的合成分录、逐事件消费与流动资金变化、期末余额和指标预期。 |
 | `scripts/` | 专用数据库、角色、迁移、开发服务和端到端验收。 |
-| `.github/workflows/m0.yml` | 在 Ubuntu 上从干净检出执行同一个 `make verify`。 |
+| `.github/workflows/m0.yml` | 在 Ubuntu 上从干净检出执行同一个 `make verify`，通过后保存 JAR 和 SHA-256 校验文件 14 天。 |
 | [VALIDATION.md](VALIDATION.md) | 验收口径、实测结果及 M1 的入口。 |
 
 ## 身份与数据边界
 
-服务端以开发令牌的 SHA-256 摘要查找有效主体，签发和撤销通过可信数据库维护通道执行。Web 把令牌暂存在内存。空间接口以数据库事务内的身份查询 PostgreSQL 行级安全策略，未授权和不存在的空间均返回 404。公开就绪探针会读取预期数据库版本。数据库断开后，就绪探针和进程存活探针可独立观察。
+服务端以开发令牌的 SHA-256 摘要查找有效主体，签发和撤销通过可信数据库维护通道执行。Web 把令牌暂存在内存。空间接口在事务内绑定摘要，PostgreSQL 行级安全策略再次验证有效凭据并解析主体，未授权和不存在的空间均返回 404。公开就绪探针会读取预期数据库版本。数据库断开后，就绪探针和进程存活探针可独立观察。
 
 迁移命令为 `java -jar backend/target/wealth-os-0.1.0.jar migrate`，通过环境传入 `WEALTH_DB_URL` 和 `WEALTH_OWNER_PASSWORD`。应用启动时只需 `WEALTH_DB_URL` 和 `WEALTH_APP_PASSWORD`。开发脚本创建的 `wealth_owner` 拥有专用数据库，`wealth_app` 是非表所有者、无 BYPASSRLS 的只读角色。生产身份提供方、设备授权及外部 TLS 终端留到开放内测前定型。
 

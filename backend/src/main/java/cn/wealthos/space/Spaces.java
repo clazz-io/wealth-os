@@ -17,24 +17,23 @@ class Spaces {
 
     Spaces(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
-    private void setPrincipal(UUID principal) {
-        jdbc.queryForObject("select set_config('wealth.principal_id', ?, true)",
-            String.class, principal.toString());
+    private void bindCredential(String digest) {
+        jdbc.queryForObject("select set_config('wealth.credential_digest', ?, true)", String.class, digest);
     }
 
     @GetMapping
     @Transactional(readOnly = true)
-    public List<Space> list(@RequestAttribute(BearerAuthentication.PRINCIPAL) UUID principal) {
-        setPrincipal(principal);
+    public List<Space> list(@RequestAttribute(BearerAuthentication.CREDENTIAL_DIGEST) String digest) {
+        bindCredential(digest);
         return jdbc.query("select id,name,kind from wealth.space order by name,id",
             (rs, n) -> new Space(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)));
     }
 
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
-    public Space detail(@RequestAttribute(BearerAuthentication.PRINCIPAL) UUID principal,
+    public Space detail(@RequestAttribute(BearerAuthentication.CREDENTIAL_DIGEST) String digest,
                         @PathVariable UUID id) {
-        setPrincipal(principal);
+        bindCredential(digest);
         return jdbc.query("select id,name,kind from wealth.space where id = ?",
             (rs, n) -> new Space(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)), id)
             .stream().findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));

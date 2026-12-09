@@ -84,11 +84,14 @@ def permissions(db, identity, alternate):
     assert db.sql("SELECT rolsuper OR rolbypassrls OR rolcreaterole FROM pg_roles WHERE rolname=current_user",
                   role="wealth_app") == "f"
     assert db.sql("SELECT count(*) FROM wealth.posting", role="wealth_app") == "0"
-    for who_id, expect_count in ((who, "25"), (other_who, "0")):
-        rows = db.sql(f"BEGIN; SELECT set_config('wealth.principal_id','{who_id}',true); "
+    assert db.sql(f"BEGIN; SET LOCAL wealth.principal_id='{who}'; SELECT count(*) FROM wealth.posting; COMMIT;",
+                  role="wealth_app") == "0"
+    for bearer, expect_count in ((token, "25"), (other_token, "0")):
+        digest = hashlib.sha256(bearer.encode()).hexdigest()
+        rows = db.sql(f"BEGIN; SET LOCAL wealth.credential_digest='{digest}'; "
                       "SELECT count(*) FROM wealth.posting; COMMIT; SELECT count(*) FROM wealth.posting;",
                       role="wealth_app").splitlines()
-        assert rows == [who_id, expect_count, "0"]
+        assert rows == [expect_count, "0"]
     db.sql("SELECT token_hash FROM wealth.access_token", role="wealth_app", expect="42501")
     db.sql("DELETE FROM wealth.posting", role="wealth_app", expect="42501")
     digest = hashlib.sha256(other_token.encode()).hexdigest()
@@ -103,7 +106,7 @@ def permissions(db, identity, alternate):
 def verify(db, identity):
     alternate = db.issue("另一个合成家庭", "FAMILY")
     db.migrate()
-    assert db.sql("SELECT count(*) FROM flyway_schema_history WHERE success AND version='1'") == "1"
+    assert db.sql("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank").splitlines() == ["1", "2"]
     print("PASS Flyway first migration, checksum validation and repeat run")
     ledger(db, identity[2], alternate[2])
     permissions(db, identity, alternate)
