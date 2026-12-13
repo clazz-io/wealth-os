@@ -27,8 +27,10 @@ class Journal {
     private final JdbcTemplate jdbc;
     private final SpaceAccess access;
     private final ObjectMapper json;
+    private final LedgerChanges changes;
 
-    Journal(JdbcTemplate jdbc, SpaceAccess access, ObjectMapper json) {
+    Journal(JdbcTemplate jdbc, SpaceAccess access, ObjectMapper json, LedgerChanges changes) {
+        this.changes = changes;
         this.jdbc = jdbc;
         this.access = access;
         this.json = json;
@@ -55,6 +57,7 @@ class Journal {
         boolean created = Boolean.TRUE.equals(jdbc.queryForObject(
             "select wealth.register_account(?,?,?,?,?,cast(? as bigint))", Boolean.class,space,account.id(),
             account.label(),account.group(),account.openingOn(),account.openingFen()));
+        if (created) changes.afterCommit(space);
         return receipt(new Receipt(account.id(),created));
     }
 
@@ -81,6 +84,7 @@ class Journal {
                                           String original, String lines) {
         Receipt result = jdbc.queryForObject("select * from wealth.post_event(?,?,?,?,?,?,?::jsonb)",
             (rs,n) -> new Receipt(rs.getString(1),rs.getBoolean(2)),space,ref,day,label,kind,original,lines);
+        if (result.created()) changes.afterCommit(space);
         return receipt(result);
     }
 

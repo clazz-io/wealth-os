@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from check_golden_ledger import check
 from synthetic import load_synthetic
 from statement_acceptance import verify_statements
+from sync_acceptance import verify_sync
 from ledger_acceptance import verify_report, verify_writes, verify_upgrade
 from dev import ROOT, http
 
@@ -104,6 +105,7 @@ def verify(db, identity):
     permissions(db, identity, alternate)
     verify_writes(db,identity,ids)
     verify_statements(db,identity)
+    verify_sync(db, identity)
     for path, content in (("/", "我的空间"), ("/manifest.webmanifest", "standalone"), ("/app.svg", "<svg")):
         status, _, body = http(db.base, path)
         assert status == 200 and content in body.decode()

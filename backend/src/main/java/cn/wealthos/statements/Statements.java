@@ -2,6 +2,7 @@ package cn.wealthos.statements;
 
 import static cn.wealthos.identity.BearerAuthentication.CREDENTIAL_DIGEST;
 import cn.wealthos.space.SpaceAccess;
+import cn.wealthos.ledger.LedgerChanges;
 import java.math.BigInteger;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -33,8 +34,10 @@ class Statements {
     private final JdbcTemplate jdbc;
     private final SpaceAccess access;
     private final ObjectMapper json;
+    private final LedgerChanges changes;
 
-    Statements(JdbcTemplate jdbc, SpaceAccess access, ObjectMapper json) {
+    Statements(JdbcTemplate jdbc, SpaceAccess access, ObjectMapper json, LedgerChanges changes) {
+        this.changes = changes;
         this.jdbc = jdbc;
         this.access = access;
         this.json = json;
@@ -70,6 +73,7 @@ class Statements {
         }
         jdbc.queryForObject("select wealth.confirm_statement(?,?,?::jsonb)",String.class,
             space,id,json.writeValueAsString(review.accounts()));
+        changes.afterCommit(space);
         return batch(space,id);
     }
 

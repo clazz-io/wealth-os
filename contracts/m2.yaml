@@ -29,6 +29,44 @@ paths:
     $ref: ./m1.yaml#/paths/~1api~1v1~1spaces~1{space}~1report
   /api/v1/spaces/{space}/evidence:
     $ref: ./m1.yaml#/paths/~1api~1v1~1spaces~1{space}~1evidence
+  /api/v1/spaces/{space}/ledger-sync:
+    get:
+      operationId: syncLedger
+      summary: 读取最新记账月的完整快照，按空间版本等待新提交
+      description: 收支按最近记账月份，余额和凭证截至月末。仅当版本增长时替换本机快照，204 后原版本续订。
+      parameters:
+        - name: space
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: after
+          in: query
+          description: 已保存的同空间版本，首轮省略。
+          schema: {type: string, pattern: '^(0|[1-9][0-9]*)$'}
+        - name: waitSeconds
+          in: query
+          schema: {type: integer, minimum: 0, maximum: 20, default: 15}
+      responses:
+        '200':
+          description: 一致的人民币账本快照，分录和指标贡献均为整分字符串
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerSnapshot'
+        '204':
+          description: 版本未变，保留快照
+        '400':
+          description: 参数无效
+        '401':
+          $ref: ./m0.yaml#/components/responses/Unauthenticated
+        '404':
+          description: 无权访问该空间
+        '409':
+          description: 客户端版本比服务端高，须人工核对
+        '413':
+          description: 快照超过 8 MiB 或账户与分录合计超过十万条
+        '429':
+          description: 等待连接过多，请退避重连
   /api/v1/spaces/{space}/statements:
     parameters:
       - name: space
@@ -188,6 +226,27 @@ components:
       $ref: ./m1.yaml#/components/schemas/Report
     Metric:
       $ref: ./m1.yaml#/components/schemas/Metric
+    LedgerSnapshot:
+      type: object
+      required: [contract, space, report, events]
+      properties:
+        contract: {type: string, const: wealthos.ledger.v1}
+        space:
+          $ref: ./m0.yaml#/components/schemas/Space
+        report:
+          $ref: '#/components/schemas/Report'
+        events:
+          type: array
+          items:
+            allOf:
+              - $ref: ./m1.yaml#/components/schemas/Event
+              - type: object
+                required: [metrics]
+                properties:
+                  metrics:
+                    type: object
+                    description: 指标名称映射到该事件的非零贡献
+                    additionalProperties: {type: string, pattern: '^-?[1-9][0-9]*$'}
     StatementRow:
       type: object
       required:

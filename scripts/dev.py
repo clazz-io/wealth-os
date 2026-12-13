@@ -122,6 +122,21 @@ COMMIT;
                     DIGEST=hashlib.sha256(token.encode()).hexdigest()))
         return token, principal, space
 
+    def issue_reader(self, space):
+        token = secrets.token_urlsafe(32)
+        principal = str(uuid.uuid4())
+        self.sql(r"""
+\getenv subject SUBJECT
+\getenv space SPACE
+\getenv digest DIGEST
+BEGIN;
+INSERT INTO wealth.principal VALUES (:'subject');
+INSERT INTO wealth.membership(space_id,principal_id,can_post) VALUES (:'space', :'subject',false);
+INSERT INTO wealth.access_token VALUES (decode(:'digest','hex'), :'subject', now()+interval '8 hours', NULL);
+COMMIT;
+""", variables=dict(SUBJECT=principal, SPACE=space, DIGEST=hashlib.sha256(token.encode()).hexdigest()))
+        return token, principal, space
+
     def start_web(self):
         env = {**os.environ, "WEALTH_DB_URL": self.dsn, "WEALTH_APP_PASSWORD": self.passwords["wealth_app"],
                "WEALTH_BIND": "127.0.0.1", "WEALTH_PORT": str(self.port)}
@@ -178,7 +193,11 @@ def main():
                 path = instance.state/"dev-token"
                 path.write_text(identity[0])
                 path.chmod(0o600)
+                mobile = instance.state/"mobile-reader-token"
+                mobile.write_text(instance.issue_reader(identity[2])[0])
+                mobile.chmod(0o600)
                 print(f"Workstation: {instance.base}\nTemporary 8-hour token file: {path}\n"
+                      f"Read-only 8-hour mobile token file: {mobile}\n"
                       "Ctrl-C stops this disposable instance.", flush=True)
                 if instance.java.wait() != 0:
                     raise RuntimeError("The development server exited unexpectedly.")
