@@ -18,7 +18,7 @@ class Health {
     @GetMapping("/health/ready")
     ResponseEntity<Status> ready() {
         try {
-            if (Integer.valueOf(4).equals(jdbc.queryForObject(
+            if (Integer.valueOf(6).equals(jdbc.queryForObject(
                     "select version from wealth.schema_version", Integer.class))) {
                 return ResponseEntity.ok(new Status("UP"));
             }

@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-JAR = ROOT / "backend/target/wealth-os-0.3.0.jar"
+JAR = ROOT / "backend/target/wealth-os-1.0.0.jar"
 
 
 def available_port(requested=0):
@@ -114,7 +114,7 @@ GRANT CONNECT ON DATABASE wealth TO wealth_app;
 \getenv digest DIGEST
 BEGIN;
 INSERT INTO wealth.principal VALUES (:'subject');
-INSERT INTO wealth.space VALUES (:'space', :'label', :'kind');
+INSERT INTO wealth.space(id,name,kind,demo) VALUES (:'space', :'label', :'kind',true);
 INSERT INTO wealth.membership(space_id,principal_id,can_post) VALUES (:'space', :'subject',true);
 INSERT INTO wealth.access_token VALUES (decode(:'digest','hex'), :'subject', now()+interval '8 hours', NULL);
 COMMIT;
@@ -174,10 +174,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify", action="store_true", help="run ledger acceptance then exit")
     parser.add_argument("--port", type=int, help="HTTP port; defaults to an available local port")
+    parser.add_argument("--investment-demo", type=Path, help="Directory from the synthetic investment v2 demo")
+    parser.add_argument("--journey",type=Path,help="Directory from investment v2 journey")
     args = parser.parse_args()
+    if args.journey and args.investment_demo: parser.error("Choose one synthetic source")
     if not JAR.is_file():
         parser.error("Build the frontend and backend first (make build).")
     with tempfile.TemporaryDirectory(prefix="wealth-m2-", dir="/tmp") as directory:
+        if args.verify:
+            for setting in ("WEALTH_OPENAI_KEY","WEALTH_OPENAI_MODEL"):
+                os.environ.pop(setting,None)
         instance = Instance(Path(directory), args.port)
         try:
             instance.create_database()
@@ -189,7 +195,12 @@ def main():
                 verify(instance, identity)
             else:
                 from synthetic import load_synthetic
-                load_synthetic(instance.base, identity)
+                load_synthetic(instance.base, identity,args.journey)
+                if args.investment_demo:
+                    from wealth_acceptance import mapping
+                    from synthetic import api
+                    api(instance.base,identity,"coverage",mapping(args.investment_demo))
+                    api(instance.base,identity,"investments",json.loads((args.investment_demo/"m2.json").read_bytes()))
                 path = instance.state/"dev-token"
                 path.write_text(identity[0])
                 path.chmod(0o600)

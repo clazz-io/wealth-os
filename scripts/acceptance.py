@@ -97,15 +97,19 @@ def permissions(db, identity, alternate):
 
 def verify(db, identity):
     verify_upgrade(db)
+    from finance_acceptance import verify as finance
     alternate = db.issue("另一个合成家庭", "FAMILY")
     db.migrate()
-    assert db.sql("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank").splitlines() == ["1", "2", "3", "4"]
+    assert db.sql("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank").splitlines() == ["1", "2", "3", "4", "5", "6"]
     print("PASS Flyway first migration, checksum validation and repeat run")
     ids=ledger(db, identity, alternate[2])
     permissions(db, identity, alternate)
     verify_writes(db,identity,ids)
     verify_statements(db,identity)
     verify_sync(db, identity)
+    finance(db,identity)
+    from wealth_acceptance import verify as wealth
+    wealth(db,identity)
     for path, content in (("/", "我的空间"), ("/manifest.webmanifest", "standalone"), ("/app.svg", "<svg")):
         status, _, body = http(db.base, path)
         assert status == 200 and content in body.decode()
@@ -117,6 +121,9 @@ def verify(db, identity):
     subprocess.run(["node", "browser-test.mjs"], cwd=ROOT/"web", check=True,
                    env={**os.environ, "CHROME_BIN":chrome, "WEALTH_TEST_URL":db.base,
                         "WEALTH_TEST_BEARER":identity[0], "WEALTH_TEST_SPACE":identity[2]})
+    from wealth_acceptance import browser, restore
+    browser(db,chrome)
+    restore(db)
     db.stop_database()
     assert http(db.base, "/health/ready")[0] == 503
     assert http(db.base, "/health/live")[0] == 200

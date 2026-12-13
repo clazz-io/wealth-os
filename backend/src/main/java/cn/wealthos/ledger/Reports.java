@@ -43,7 +43,7 @@ class Reports {
             select a.id,coalesce(a.label,a.id),a.class,a.report_group,coalesce(sum(l.fen),0) as balance,
                 a.class not in ('ASSET','LIABILITY') or (a.opening_on <= ? and
                 a.opening_fen=coalesce(sum(l.fen) filter (where l.economic_kind='OPENING'),0)
-                and count(*) filter (where l.booked_on < a.opening_on)=0) as known
+                and count(*) filter (where l.booked_on < a.opening_on and l.economic_kind <> 'OPENING')=0) as known
             from wealth.account a left join wealth.ledger_line l on l.space_id=a.space_id
                 and l.account_id=a.id and l.booked_on<=?
             where a.space_id=? group by a.space_id,a.id order by a.id
@@ -115,6 +115,33 @@ class Reports {
             order by booked_on desc,event_id limit 51 offset ?
             """,(rs,n) -> new Contribution(rs.getString(1),rs.getObject(2,LocalDate.class),rs.getString(3),rs.getString(4)),args);
         return new Evidence(rows.subList(0,Math.min(rows.size(),50)),rows.size()>50);
+    }
+
+    record Row(String eventId, LocalDate bookedOn, String label, String amountFen, String kind) {}
+    record Category(String accountId, String amountFen) {}
+    record Page(List<Row> items,List<Category> categories,boolean hasMore) {}
+
+    @GetMapping("/journal")
+    public Page journal(@PathVariable UUID space,@RequestAttribute(CREDENTIAL_DIGEST) String digest,
+                        @RequestParam LocalDate from,@RequestParam LocalDate to,@RequestParam long version,
+                        @RequestParam(required=false) String category,
+                        @RequestParam(defaultValue="0") int offset) {
+        access.checkVersion(access.version(space,digest),version);
+        validatePeriod(from,to);
+        if (offset<0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        List<Row> events=jdbc.query("""
+            select event_id,booked_on,label,sum(fen) filter (where fen>0),kind
+            from wealth.ledger_line l where space_id=? and booked_on between ? and ?
+              and (?::text is null or exists(select 1 from wealth.posting p where p.space_id=l.space_id
+                  and p.event_id=l.event_id and p.account_id=?))
+            group by event_id,booked_on,label,kind order by booked_on desc,event_id limit 51 offset ?
+            """,(rs,n)->new Row(rs.getString(1),rs.getObject(2,LocalDate.class),rs.getString(3),
+                    rs.getString(4),rs.getString(5)),space,from,to,category,category,offset);
+        List<Category> categories=jdbc.query("""
+            select account_id,sum(fen) from wealth.ledger_line where space_id=? and booked_on between ? and ?
+            and report_group='CONSUMPTION' group by account_id order by sum(fen) desc,account_id
+            """,(rs,n)->new Category(rs.getString(1),rs.getString(2)),space,from,to);
+        return new Page(events.subList(0,Math.min(events.size(),50)),categories,events.size()>50);
     }
 
     private static void validatePeriod(LocalDate from, LocalDate to) {

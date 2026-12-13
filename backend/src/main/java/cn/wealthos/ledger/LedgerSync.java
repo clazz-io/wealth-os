@@ -81,6 +81,12 @@ class SnapshotReader {
             if (version == after) return null;
             if (version < after) throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
+        byte[] data = json.writeValueAsBytes(snapshot(space,digest));
+        if (data.length > MAX_BYTES) throw oversized();
+        return data;
+    }
+
+    Snapshot snapshot(UUID space, String digest) {
         var detail = jdbc.queryForObject("select name,kind from wealth.space where id=?",
             (rs,n) -> new Space(space,rs.getString(1),rs.getString(2)),space);
         // The wire format has a strict size limit. Bound materialization before serializing.
@@ -114,9 +120,7 @@ class SnapshotReader {
             """, rs -> {
                 events.get(rs.getString(1)).metrics().put(rs.getString(2),rs.getString(3));
             }, space, report.to(), report.from());
-        byte[] data = json.writeValueAsBytes(new Snapshot("wealthos.ledger.v1",detail,report,events.values()));
-        if (data.length > MAX_BYTES) throw oversized();
-        return data;
+        return new Snapshot("wealthos.ledger.v1",detail,report,events.values());
     }
 
     private static ResponseStatusException oversized() {

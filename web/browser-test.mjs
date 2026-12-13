@@ -11,6 +11,7 @@ try {
   await page.getByRole("button", {name: "我的合成空间"}).click();
   await page.getByText("我的合成空间 · 个人空间").waitFor();
   assert.equal(await page.getByText("另一个合成家庭").count(), 0);
+  await page.getByRole("button",{name:"财务",exact:true}).click();
   await page.getByRole("button",{name:/净资产.*16,860.00/}).waitFor();
   await page.getByRole("button",{name:/信用卡净消费.*800.00/}).click();
   await page.getByRole("button",{name:/信用卡退款.*200.00/}).click();

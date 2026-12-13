@@ -9,14 +9,14 @@
 <body>
   <header><strong>WealthOS</strong><span role="status" id="health">正在检查服务</span></header>
   <main>
-    <h1>我的空间</h1>
-    <form id="login">
-      <label for="token">开发访问令牌</label>
+    <form id="login"><h1 id="heading">我的空间</h1>
+      <label id="tokenLabel" for="token">开发访问令牌</label>
       <div class="entry"><input type="password" id="token" autocomplete="off" required>
-        <button>进入工作台</button></div>
+        <button id="enter">进入工作台</button></div>
     </form>
     <section id="workspace" hidden>
-      <div id="spaces"></div><p id="detail"></p><div id="ledger"></div><button id="logout">退出工作台</button>
+      <div class="bar"><div id="spaces"></div><span id="state" role="status"></span><button id="logout">退出工作台</button></div>
+      <div class="layout"><nav id="navigation"></nav><div class="stage"><div id="detail"></div><div id="ledger"></div></div></div>
     </section>
     <p role="status" id="message"></p>
   </main>

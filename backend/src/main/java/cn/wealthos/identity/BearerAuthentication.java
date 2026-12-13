@@ -35,20 +35,27 @@ public final class BearerAuthentication extends OncePerRequestFilter {
             String header = request.getHeader("Authorization");
             var match = TOKEN.matcher(header == null ? "" : header);
             byte[] digest = match.matches() ? sha256(match.group(1)) : null;
-            if (digest == null || !Boolean.TRUE.equals(jdbc.queryForObject(
-                    "select wealth.authenticate(?) is not null", Boolean.class, digest))) {
+            boolean panel = request.getServletPath().equals("/api/v1/display");
+            String check = panel ? "select wealth.display_space(?) is not null" : "select wealth.authenticate(?) is not null";
+            if (digest == null || !Boolean.TRUE.equals(jdbc.queryForObject(check, Boolean.class, digest))) {
                 response.setHeader("WWW-Authenticate", "Bearer");
                 response.setStatus(401);
                 return;
             }
-            request.setAttribute(CREDENTIAL_DIGEST, HexFormat.of().formatHex(digest));
+            if (panel) request.setAttribute("display.space", jdbc.queryForObject(
+                "select wealth.display_space(?)", java.util.UUID.class, digest));
+            request.setAttribute(CREDENTIAL_DIGEST, HexFormat.of().formatHex(panel ? hash(digest) : digest));
         }
         chain.doFilter(request, response);
     }
 
     private static byte[] sha256(String token) {
+        return hash(token.getBytes(StandardCharsets.US_ASCII));
+    }
+
+    private static byte[] hash(byte[] token) {
         try {
-            return MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.US_ASCII));
+            return MessageDigest.getInstance("SHA-256").digest(token);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

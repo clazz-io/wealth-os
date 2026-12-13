@@ -31,21 +31,37 @@ def api(base, identity, path, payload=None, status=200, query=None):
     return json.loads(body) if body else None
 
 
-def load_synthetic(base, identity):
+def load_synthetic(base, identity, journey=None):
     fixture=json.loads(FIXTURE.read_text())
     start=date(2026,1,1)
+    opening=start-timedelta(days=1) if journey else start
     for code in fixture["accounts"]:
         label, group, initial = ACCOUNTS[code]
         account=dict(id=code,label=label,group=group)
         if initial is not None:
-            account.update(openingOn=start.isoformat(),openingFen=initial)
+            account.update(openingOn=opening.isoformat(),openingFen=initial)
         api(base,identity,"accounts",account,201)
     ids={}
-    for index, event in enumerate(fixture["events"]):
+    if journey:
+        from wealth_acceptance import mapping
+        api(base,identity,"accounts",dict(id="extra",label="第二券商",group="INVESTMENT",openingOn=opening.isoformat(),openingFen="0"),201)
+        cover=mapping(journey)
+        cover["accounts"].append(dict(id="second",asset="extra",debt=None,transit=False))
+        api(base,identity,"coverage",cover)
+    def post(index,event):
         key=event["id"]
         receipt=api(base,identity,"events",dict(sourceRef="synthetic/"+key,
-            bookedOn=(start+timedelta(days=index)).isoformat(),label=LABELS[key],
+            bookedOn=(start+timedelta(days=index) if index else opening).isoformat(),label=LABELS[key],
             kind="OPENING" if key=="opening-balance" else "JOURNAL",
             postings=[dict(accountId=a,amountFen=str(f)) for a,f in event["postings"]]),201)
         ids[key]=receipt["id"]
+    for index,event in enumerate(fixture["events"]):
+        if journey and index==1:
+            api(base,identity,"investments",json.loads((journey/"02.json").read_bytes()))
+        post(index,event)
+        if journey:
+            n=1 if index==0 else index+2
+            api(base,identity,"investments",json.loads((journey/f"{n:02d}.json").read_bytes()))
+    if journey:
+        api(base,identity,"investments",json.loads((journey/"14.json").read_bytes()))
     return fixture,ids

@@ -1,4 +1,4 @@
-name: WealthOS Statement Import
+name: WealthOS V1
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -8,6 +8,34 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the verified investment producer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: clazz-io/investment-system
+          ref: a0bbe9266c7e297c312a0b964fda48f4e7221dd3
+          path: integration/investment
+          persist-credentials: false
+      - name: Check out the reference statement parser
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: clazz-io/personal-finance
+          ref: 7a22cc3f761b3a110b8bb888d75eeb87fe1b6862
+          path: integration/finance
+          persist-credentials: false
+      - name: Generate disposable signed statements with the pinned producer
+        run: |
+          umask 077
+          python3 -m venv "$RUNNER_TEMP/bridge"
+          py="$RUNNER_TEMP/bridge/bin/python"
+          "$py" -m pip install './integration/investment[wealth]' ./integration/finance
+          "$py" -m investment_ledger.wealth_v2 demo --out "$RUNNER_TEMP/portfolio"
+          "$py" -m investment_ledger.wealth_v2 journey --out "$RUNNER_TEMP/journey"
+          echo "V1_INVESTMENT_PY=$py" >> "$GITHUB_ENV"
+          echo "WEALTH_LEGACY_PY=$py" >> "$GITHUB_ENV"
+          echo "V1_DEMO_DIR=$RUNNER_TEMP/portfolio" >> "$GITHUB_ENV"
+          echo "V1_JOURNEY_DIR=$RUNNER_TEMP/journey" >> "$GITHUB_ENV"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -28,12 +56,12 @@ jobs:
         run: make verify
       - name: Checksum verified application
         working-directory: backend/target
-        run: sha256sum wealth-os-0.3.0.jar > SHA256SUMS
+        run: sha256sum wealth-os-1.0.0.jar > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wealth-os-m2
+          name: wealth-os-v1
           path: |
-            backend/target/wealth-os-0.3.0.jar
+            backend/target/wealth-os-1.0.0.jar
             backend/target/SHA256SUMS
           if-no-files-found: error
           retention-days: 14

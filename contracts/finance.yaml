@@ -1,0 +1,242 @@
+openapi: 3.1.0
+info:
+  title: WealthOS 期初与来源审核
+  version: 1.0.0
+  license: {name: Proprietary, identifier: LicenseRef-Proprietary}
+servers:
+  - url: /
+security:
+  - bearer: []
+paths:
+  /api/v1/spaces/{space}/openings:
+    parameters:
+      - $ref: '#/components/parameters/Space'
+    get:
+      operationId: openingRevisions
+      summary: 查询账户期初命令和对应调整事件
+      parameters:
+        - {name: accountId, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: 近期修订在前
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OpeningRevision'
+        '401': {description: 未登录}
+        '404': {description: 无权访问}
+    post:
+      operationId: declareOpening
+      summary: 版本化确认或更正人民币期初，按原日期抵销旧余额并保留凭证
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [commandId, accountId, openingOn, openingFen, reason, version]
+              properties:
+                commandId: {type: string, format: uuid}
+                accountId: {type: string}
+                openingOn: {type: string, format: date}
+                openingFen: {type: string, pattern: '^(0|-?[1-9][0-9]{0,18})$'}
+                reason: {type: string, minLength: 1, maxLength: 160}
+                version: {type: string, pattern: '^(0|[1-9][0-9]*)$'}
+      responses:
+        '200':
+          description: 命令 ID 和是否新增
+          content:
+            application/json:
+              schema:
+                $ref: ./m1.yaml#/components/schemas/Receipt
+        '400': {description: 请求格式错误}
+        '401': {description: 未登录}
+        '403': {description: 只读成员}
+        '404': {description: 无权访问}
+        '409': {description: 版本或幂等键冲突}
+        '422': {description: 期初资料无效或存在更早的流水}
+  /api/v1/spaces/{space}/observations:
+    parameters:
+      - $ref: '#/components/parameters/Space'
+    get:
+      operationId: eventObservations
+      summary: 查看一张凭证对应的账单来源和替代凭证
+      parameters:
+        - {name: eventId, in: query, required: true, schema: {type: string}}
+        - {name: version, in: query, schema: {type: string, pattern: '^(0|[1-9][0-9]*)$'}}
+      responses:
+        '200':
+          description: 账单及关联依据
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Observation'
+        '401': {description: 未登录}
+        '404': {description: 无权访问}
+        '409': {description: 账本已变化}
+    post:
+      operationId: attachChannelReceipts
+      summary: 关联支付宝或微信的绑卡回单，不新增流水或变动账户
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, rows, reason, version]
+              properties:
+                provider: {type: string, enum: [wechat, alipay]}
+                reason: {type: string, minLength: 1, maxLength: 160}
+                version: {type: string, pattern: '^(0|[1-9][0-9]*)$'}
+                rows:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [accountId, externalId, bookedOn, amountFen, label, eventId]
+                    properties:
+                      accountId: {type: string}
+                      externalId: {type: string}
+                      bookedOn: {type: string, format: date}
+                      amountFen: {type: string, pattern: '^-?[1-9][0-9]{0,18}$'}
+                      label: {type: string}
+                      eventId: {type: string}
+      responses:
+        '200':
+          description: 新增的证据条数
+          content:
+            application/json:
+              schema: {type: integer}
+        '400': {description: 请求格式错误}
+        '401': {description: 未登录}
+        '403': {description: 只读成员}
+        '404': {description: 无权访问}
+        '409': {description: 版本冲突或来源与凭证不符}
+        '422': {description: 审核字段错误}
+  /api/v1/spaces/{space}/statements/{id}/resolve:
+    parameters:
+      - $ref: '#/components/parameters/Space'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: resolveStatement
+      summary: 确认账单并将指定外部流水关联至已记凭证或原子冲销重记
+      description: |
+        links 由外部流水号映射至已经记账的事件 ID。须显式核对双方科目、金额和日期（最多三天差）。
+        replacements 由外部流水号映射至本来源的旧事件 ID。旧事件须是该来源最近一次确认，
+        需要时自动冲销并重记，同时给出 links 则使用既有替代事件。批次内任一项失败则全部回滚。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accounts, links, replacements, reason, version]
+              properties:
+                accounts: {$ref: '#/components/schemas/CodeMap'}
+                links: {$ref: '#/components/schemas/CodeMap'}
+                replacements: {$ref: '#/components/schemas/CodeMap'}
+                reason: {type: string, minLength: 1, maxLength: 160}
+                version: {type: string, pattern: '^(0|[1-9][0-9]*)$'}
+      responses:
+        '200':
+          description: 已确认的账单与回执
+          content:
+            application/json:
+              schema:
+                $ref: ./m2.yaml#/components/schemas/StatementBatch
+        '400': {description: 请求格式错误}
+        '401': {description: 未登录}
+        '403': {description: 只读成员}
+        '404': {description: 无权访问}
+        '409': {description: 版本冲突或来源与凭证不符}
+        '422': {description: 审核字段错误}
+  /api/v1/spaces/{space}/journal:
+    parameters:
+      - $ref: '#/components/parameters/Space'
+    get:
+      operationId: journalPage
+      summary: 版本固定的流水及期间净消费分类
+      parameters:
+        - {name: from, in: query, required: true, schema: {type: string, format: date}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date}}
+        - {name: version, in: query, required: true, schema: {type: string}}
+        - {name: category, in: query, schema: {type: string}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0}}
+      responses:
+        '200':
+          description: 最近的流水在前，金额为本张凭证的借方总额，分类金额扣除退款
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, categories, hasMore]
+                properties:
+                  hasMore: {type: boolean}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [eventId, bookedOn, label, amountFen, kind]
+                      properties:
+                        eventId: {type: string}
+                        bookedOn: {type: string, format: date}
+                        label: {type: string}
+                        amountFen: {type: string}
+                        kind: {type: string}
+                  categories:
+                    type: array
+                    items:
+                      type: object
+                      required: [accountId, amountFen]
+                      properties:
+                        accountId: {type: string}
+                        amountFen: {type: string}
+        '400': {description: 期间或分页无效}
+        '401': {description: 未登录}
+        '404': {description: 无权访问}
+        '409': {description: 账本已变化}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  parameters:
+    Space:
+      name: space
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+  schemas:
+    CodeMap:
+      type: object
+      maxProperties: 500
+      additionalProperties: {type: string, pattern: '^[A-Za-z0-9_-]{1,64}$'}
+    OpeningRevision:
+      type: object
+      required: [commandId, previousOn, previousFen, openingOn, openingFen, reason, eventIds, baseVersion]
+      properties:
+        commandId: {type: string, format: uuid}
+        previousOn: {type: [string, 'null'], format: date}
+        previousFen: {type: [string, 'null']}
+        openingOn: {type: string, format: date}
+        openingFen: {type: string}
+        reason: {type: string}
+        eventIds: {type: array, items: {type: string}}
+        baseVersion: {type: string}
+    Observation:
+      type: object
+      required: [batchId, provider, reference, accountId, externalId, eventId, priorEventId, reason, amountFen, label]
+      properties:
+        batchId: {type: string, format: uuid}
+        provider: {type: string}
+        reference: {type: string}
+        accountId: {type: string}
+        externalId: {type: string}
+        eventId: {type: string}
+        priorEventId: {type: [string, 'null']}
+        reason: {type: [string, 'null']}
+        amountFen: {type: string}
+        label: {type: string}

@@ -1,0 +1,1201 @@
+openapi: 3.1.0
+info:
+  title: WealthOS V1
+  version: 1.0.0
+  description: 家庭账本与三市场外部估值、预算、只读分析和设备。CNY 分均为字符串。
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: /
+security:
+  - bearer: []
+paths:
+  /health/live:
+    $ref: ./m2.yaml#/paths/~1health~1live
+  /health/ready:
+    $ref: ./m2.yaml#/paths/~1health~1ready
+  /api/v1/spaces:
+    $ref: ./m2.yaml#/paths/~1api~1v1~1spaces
+  /api/v1/spaces/{id}:
+    $ref: ./m2.yaml#/paths/~1api~1v1~1spaces~1{id}
+  /api/v1/spaces/{space}/accounts:
+    $ref: ./m2.yaml#/paths/~1api~1v1~1spaces~1{space}~1accounts
+  /api/v1/spaces/{space}/events:
+    $ref: ./m2.yaml#/paths/~1api~1v1~1spaces~1{space}~1events
+  /api/v1/spaces/{space}/reversals:
+    $ref: ./m2.yaml#/paths/~1api~1v1~1spaces~1{space}~1reversals
+  /api/v1/spaces/{space}/report:
+    $ref: ./m2.yaml#/paths/~1api~1v1~1spaces~1{space}~1report
+  /api/v1/spaces/{space}/evidence:
+    $ref: ./m2.yaml#/paths/~1api~1v1~1spaces~1{space}~1evidence
+  /api/v1/spaces/{space}/ledger-sync:
+    $ref: ./m2.yaml#/paths/~1api~1v1~1spaces~1{space}~1ledger-sync
+  /api/v1/spaces/{space}/statements:
+    $ref: ./m2.yaml#/paths/~1api~1v1~1spaces~1{space}~1statements
+  /api/v1/spaces/{space}/statements/{id}:
+    $ref: ./m2.yaml#/paths/~1api~1v1~1spaces~1{space}~1statements~1{id}
+  /api/v1/spaces/{space}/statements/{id}/confirm:
+    $ref: ./m2.yaml#/paths/~1api~1v1~1spaces~1{space}~1statements~1{id}~1confirm
+  /api/v1/spaces/{space}/statements/{id}/reconciliation:
+    $ref: ./m2.yaml#/paths/~1api~1v1~1spaces~1{space}~1statements~1{id}~1reconciliation
+  /api/v1/spaces/{space}/openings:
+    $ref: ./finance.yaml#/paths/~1api~1v1~1spaces~1{space}~1openings
+  /api/v1/spaces/{space}/observations:
+    $ref: ./finance.yaml#/paths/~1api~1v1~1spaces~1{space}~1observations
+  /api/v1/spaces/{space}/statements/{id}/resolve:
+    $ref: ./finance.yaml#/paths/~1api~1v1~1spaces~1{space}~1statements~1{id}~1resolve
+  /api/v1/spaces/{space}/journal:
+    $ref: ./finance.yaml#/paths/~1api~1v1~1spaces~1{space}~1journal
+  /api/v1/spaces/{space}/wealth-sync:
+    get:
+      operationId: syncWealth
+      summary: 组合版本长轮询
+      parameters:
+        - name: space
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: after
+          in: query
+          schema:
+            type: string
+        - name: waitSeconds
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 20
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wealth'
+        '204':
+          description: 无变更
+        '400':
+          description: 参数错误
+        '401':
+          description: 请重新认证
+        '403':
+          description: 需要可写身份
+        '404':
+          description: 空间不可访问
+        '409':
+          description: 版本或来源冲突
+        '413':
+          description: 超出单次容量
+        '422':
+          description: 输入或签名无效
+        '429':
+          description: 稍后重试
+  /api/v1/spaces/{space}/coverage:
+    post:
+      operationId: saveCoverage
+      summary: 绑定经济账户与抵销范围
+      parameters:
+        - name: space
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Coverage'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Version'
+        '400':
+          description: 参数错误
+        '401':
+          description: 请重新认证
+        '403':
+          description: 需要可写身份
+        '404':
+          description: 空间不可访问
+        '409':
+          description: 版本或来源冲突
+        '413':
+          description: 超出单次容量
+        '422':
+          description: 输入或签名无效
+        '429':
+          description: 稍后重试
+  /api/v1/spaces/{space}/investments:
+    post:
+      operationId: saveSigned
+      summary: 验签并冻结估值
+      parameters:
+        - name: space
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Signed'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Version'
+        '400':
+          description: 参数错误
+        '401':
+          description: 请重新认证
+        '403':
+          description: 需要可写身份
+        '404':
+          description: 空间不可访问
+        '409':
+          description: 版本或来源冲突
+        '413':
+          description: 超出单次容量
+        '422':
+          description: 输入或签名无效
+        '429':
+          description: 稍后重试
+  /api/v1/spaces/{space}/plan:
+    post:
+      operationId: savePlan
+      summary: 保存家庭计划
+      parameters:
+        - name: space
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Plan'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Version'
+        '400':
+          description: 参数错误
+        '401':
+          description: 请重新认证
+        '403':
+          description: 需要可写身份
+        '404':
+          description: 空间不可访问
+        '409':
+          description: 版本或来源冲突
+        '413':
+          description: 超出单次容量
+        '422':
+          description: 输入或签名无效
+        '429':
+          description: 稍后重试
+  /api/v1/spaces/{space}/review-drafts:
+    post:
+      operationId: saveDraft
+      summary: 保存复核草稿
+      parameters:
+        - name: space
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Draft'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Version'
+        '400':
+          description: 参数错误
+        '401':
+          description: 请重新认证
+        '403':
+          description: 需要可写身份
+        '404':
+          description: 空间不可访问
+        '409':
+          description: 版本或来源冲突
+        '413':
+          description: 超出单次容量
+        '422':
+          description: 输入或签名无效
+        '429':
+          description: 稍后重试
+    get:
+      operationId: drafts
+      summary: 读取待复核草稿
+      parameters:
+        - name: space
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Draft'
+        '400':
+          description: 参数错误
+        '401':
+          description: 请重新认证
+        '403':
+          description: 需要可写身份
+        '404':
+          description: 空间不可访问
+        '409':
+          description: 版本或来源冲突
+        '413':
+          description: 超出单次容量
+        '422':
+          description: 输入或签名无效
+        '429':
+          description: 稍后重试
+  /api/v1/spaces/{space}/insights:
+    get:
+      operationId: getInsights
+      summary: 确定性只读分析
+      parameters:
+        - name: space
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: topic
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - spending
+              - cash
+              - change
+              - review
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数错误
+        '401':
+          description: 请重新认证
+        '403':
+          description: 需要可写身份
+        '404':
+          description: 空间不可访问
+        '409':
+          description: 版本或来源冲突
+        '413':
+          description: 超出单次容量
+        '422':
+          description: 输入或签名无效
+        '429':
+          description: 稍后重试
+    post:
+      operationId: postInsights
+      summary: 限额模型选择证据
+      parameters:
+        - name: space
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: topic
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - spending
+              - cash
+              - change
+              - review
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数错误
+        '401':
+          description: 请重新认证
+        '403':
+          description: 需要可写身份
+        '404':
+          description: 空间不可访问
+        '409':
+          description: 版本或来源冲突
+        '413':
+          description: 超出单次容量
+        '422':
+          description: 输入或签名无效
+        '429':
+          description: 稍后重试
+  /api/v1/spaces/{space}/devices:
+    get:
+      operationId: devices
+      summary: 授权设备
+      parameters:
+        - name: space
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Device'
+        '400':
+          description: 参数错误
+        '401':
+          description: 请重新认证
+        '403':
+          description: 需要可写身份
+        '404':
+          description: 空间不可访问
+        '409':
+          description: 版本或来源冲突
+        '413':
+          description: 超出单次容量
+        '422':
+          description: 输入或签名无效
+        '429':
+          description: 稍后重试
+    post:
+      operationId: issueDevice
+      summary: 签发一次性可见的访问令牌
+      parameters:
+        - name: space
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issued'
+        '400':
+          description: 参数错误
+        '401':
+          description: 请重新认证
+        '403':
+          description: 需要可写身份
+        '404':
+          description: 空间不可访问
+        '409':
+          description: 版本或来源冲突
+        '413':
+          description: 超出单次容量
+        '422':
+          description: 输入或签名无效
+        '429':
+          description: 稍后重试
+  /api/v1/spaces/{space}/devices/{id}/revoke:
+    post:
+      operationId: revokeDevice
+      summary: 撤销设备
+      parameters:
+        - name: space
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: 成功
+        '400':
+          description: 参数错误
+        '401':
+          description: 请重新认证
+        '403':
+          description: 需要可写身份
+        '404':
+          description: 空间不可访问
+        '409':
+          description: 版本或来源冲突
+        '413':
+          description: 超出单次容量
+        '422':
+          description: 输入或签名无效
+        '429':
+          description: 稍后重试
+  /api/v1/display:
+    get:
+      operationId: display
+      summary: 仅限中控凭据的摘要
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Display'
+        '400':
+          description: 参数错误
+        '401':
+          description: 请重新认证
+        '403':
+          description: 需要可写身份
+        '404':
+          description: 空间不可访问
+        '409':
+          description: 版本或来源冲突
+        '413':
+          description: 超出单次容量
+        '422':
+          description: 输入或签名无效
+        '429':
+          description: 稍后重试
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Report:
+      $ref: ./m2.yaml#/components/schemas/Report
+    Metric:
+      $ref: ./m2.yaml#/components/schemas/Metric
+    LedgerSnapshot:
+      $ref: ./m2.yaml#/components/schemas/LedgerSnapshot
+    StatementBatch:
+      $ref: ./m2.yaml#/components/schemas/StatementBatch
+    Reconciliation:
+      $ref: ./m2.yaml#/components/schemas/Reconciliation
+    Version:
+      type: object
+      required:
+        - version
+      properties:
+        version:
+          type: string
+    Mapping:
+      type: object
+      required:
+        - id
+        - asset
+        - debt
+        - transit
+      properties:
+        id:
+          type: string
+        asset:
+          type: string
+        debt:
+          type:
+            - string
+            - 'null'
+        transit:
+          type: boolean
+    Coverage:
+      type: object
+      required:
+        - producer
+        - scope
+        - publicKey
+        - accounts
+      properties:
+        producer:
+          type: string
+        scope:
+          type: string
+        publicKey:
+          type: string
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Mapping'
+    Signed:
+      type: object
+      required:
+        - payload
+        - signature
+      properties:
+        payload:
+          type: string
+          contentEncoding: base64
+        signature:
+          type: string
+          contentEncoding: base64
+    Plan:
+      type: object
+      required:
+        - month
+        - budgetFen
+        - goalFen
+        - reservedFen
+        - due
+        - essentialFen
+        - shockPct
+      properties:
+        month:
+          type: string
+        budgetFen:
+          type: string
+        goalFen:
+          type: string
+        reservedFen:
+          type: string
+        due:
+          type: string
+        essentialFen:
+          type: string
+        shockPct:
+          type: string
+    Fx:
+      type: object
+      required:
+        - from
+        - to
+        - rate
+        - at
+        - source
+        - version
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+        rate:
+          type: string
+        at:
+          type: string
+        source:
+          type: string
+        version:
+          type: string
+    Cash:
+      type: object
+      required:
+        - currency
+        - cashMinor
+        - debtMinor
+        - cashFen
+        - debtFen
+      properties:
+        currency:
+          type: string
+        cashMinor:
+          type:
+            - string
+            - 'null'
+        debtMinor:
+          type:
+            - string
+            - 'null'
+        cashFen:
+          type:
+            - string
+            - 'null'
+        debtFen:
+          type:
+            - string
+            - 'null'
+    Holding:
+      type: object
+      required:
+        - securityId
+        - exchange
+        - symbol
+        - shareClass
+        - currency
+        - quantity
+      properties:
+        securityId:
+          type: string
+        exchange:
+          type: string
+          enum: [SSE, SZSE, BSE, HKEX, NYSE, NASDAQ, NYSEARCA]
+        symbol:
+          type: string
+        shareClass:
+          type: string
+          enum: [A, H, ORDINARY, ADR, ETF]
+        currency:
+          type: string
+        quantity:
+          type: string
+        issuerId:
+          type:
+            - string
+            - 'null'
+        name:
+          type:
+            - string
+            - 'null'
+        price:
+          type:
+            - string
+            - 'null'
+        valuedAt:
+          type:
+            - string
+            - 'null'
+        costMinor:
+          type:
+            - string
+            - 'null'
+        marketMinor:
+          type:
+            - string
+            - 'null'
+        marketFen:
+          type:
+            - string
+            - 'null'
+        review:
+          type:
+            - string
+            - 'null'
+        valuation:
+          type:
+            - string
+            - 'null'
+        evidence:
+          type:
+            - string
+            - 'null'
+        rawSymbol:
+          type:
+            - string
+            - 'null'
+        adrRatio:
+          type:
+            - string
+            - 'null'
+        researchSecurityId:
+          type:
+            - string
+            - 'null'
+        researchCompanyId:
+          type:
+            - string
+            - 'null'
+        judgments:
+          type: array
+          items:
+            type: object
+            required:
+              - headline
+              - status
+              - source
+              - version
+            properties:
+              headline:
+                type: string
+              status:
+                type: string
+              source:
+                type: string
+              version:
+                type: string
+    Broker:
+      type: object
+      required:
+        - id
+        - name
+        - cash
+        - positions
+        - assetsFen
+        - debtFen
+        - netFen
+        - flowFen
+        - fxEffectFen
+        - gaps
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        cash:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cash'
+        positions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Holding'
+        assetsFen:
+          type:
+            - string
+            - 'null'
+        debtFen:
+          type:
+            - string
+            - 'null'
+        netFen:
+          type:
+            - string
+            - 'null'
+        flowFen:
+          type:
+            - string
+            - 'null'
+        fxEffectFen:
+          type:
+            - string
+            - 'null'
+        gaps:
+          type: array
+          items:
+            type: string
+    Investment:
+      type: object
+      required:
+        - demo
+        - contract
+        - producer
+        - scope
+        - snapshotId
+        - revision
+        - researchVersion
+        - fxVersion
+        - asOf
+        - knownAt
+        - statementDate
+        - evidence
+        - status
+        - fx
+        - accounts
+        - gaps
+      properties:
+        demo:
+          type: boolean
+        contract:
+          type: string
+          const: wealthos.investment.v2
+        producer:
+          type: string
+        scope:
+          type: string
+        snapshotId:
+          type: string
+        revision:
+          type: string
+        researchVersion:
+          type: string
+        fxVersion:
+          type: string
+        asOf:
+          type: string
+        knownAt:
+          type: string
+        statementDate:
+          type: string
+        evidence:
+          type: string
+        status:
+          type: string
+        fx:
+          type: array
+          items:
+            $ref: '#/components/schemas/Fx'
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Broker'
+        gaps:
+          type: array
+          items:
+            type: string
+    Point:
+      type: object
+      required:
+        - cnFen
+        - hkFen
+        - usFen
+        - version
+        - asOf
+        - ledger
+        - investment
+        - month
+        - netFen
+        - investmentFen
+        - flowFen
+        - fxEffectFen
+        - surplusFen
+      properties:
+        cnFen:
+          type:
+            - string
+            - 'null'
+        hkFen:
+          type:
+            - string
+            - 'null'
+        usFen:
+          type:
+            - string
+            - 'null'
+        version:
+          type: string
+        asOf:
+          type: string
+        ledger:
+          type: string
+        investment:
+          type: string
+        month:
+          type: string
+        netFen:
+          type:
+            - string
+            - 'null'
+        investmentFen:
+          type:
+            - string
+            - 'null'
+        flowFen:
+          type:
+            - string
+            - 'null'
+        fxEffectFen:
+          type:
+            - string
+            - 'null'
+        surplusFen:
+          type:
+            - string
+            - 'null'
+    Allocation:
+      type: object
+      required:
+        - cn
+        - hk
+        - us
+        - other
+      properties:
+        cn:
+          type:
+            - string
+            - 'null'
+        hk:
+          type:
+            - string
+            - 'null'
+        us:
+          type:
+            - string
+            - 'null'
+        other:
+          type:
+            - string
+            - 'null'
+    Attribution:
+      type: object
+      required:
+        - month
+        - changeFen
+        - surplusFen
+        - profitFen
+        - cnFen
+        - hkFen
+        - usFen
+        - fxFen
+        - otherFen
+      properties:
+        month:
+          type: string
+        changeFen:
+          type:
+            - string
+            - 'null'
+        surplusFen:
+          type:
+            - string
+            - 'null'
+        profitFen:
+          type:
+            - string
+            - 'null'
+        cnFen:
+          type:
+            - string
+            - 'null'
+        hkFen:
+          type:
+            - string
+            - 'null'
+        usFen:
+          type:
+            - string
+            - 'null'
+        fxFen:
+          type:
+            - string
+            - 'null'
+        otherFen:
+          type:
+            - string
+            - 'null'
+    Wealth:
+      type: object
+      required:
+        - allocation
+        - attribution
+        - contract
+        - version
+        - ledger
+        - investment
+        - assetsFen
+        - debtFen
+        - netFen
+        - bookCoveredFen
+        - coverage
+        - demo
+        - manifest
+        - plan
+        - history
+        - gaps
+      properties:
+        allocation:
+          $ref: '#/components/schemas/Allocation'
+        attribution:
+          $ref: '#/components/schemas/Attribution'
+        contract:
+          type: string
+          const: wealthos.wealth.v1
+        version:
+          type: string
+        ledger:
+          $ref: '#/components/schemas/LedgerSnapshot'
+        investment:
+          oneOf:
+            - $ref: '#/components/schemas/Investment'
+            - type: 'null'
+        assetsFen:
+          type:
+            - string
+            - 'null'
+        debtFen:
+          type:
+            - string
+            - 'null'
+        netFen:
+          type:
+            - string
+            - 'null'
+        bookCoveredFen:
+          type:
+            - string
+            - 'null'
+        coverage:
+          type: array
+          items:
+            $ref: '#/components/schemas/Mapping'
+        demo:
+          type: boolean
+        manifest:
+          type: object
+          additionalProperties:
+            type: string
+        plan:
+          oneOf:
+            - $ref: '#/components/schemas/Plan'
+            - type: 'null'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/Point'
+        gaps:
+          type: array
+          items:
+            type: string
+    Insight:
+      type: object
+      required:
+        - version
+        - asOf
+        - topic
+        - model
+        - answer
+        - state
+        - configured
+        - manifest
+        - gaps
+        - evidence
+      properties:
+        version:
+          type: string
+        asOf:
+          type: string
+        topic:
+          type: string
+        model:
+          type: string
+        answer:
+          type: string
+        state:
+          type: string
+        configured:
+          type: boolean
+        manifest:
+          type: object
+          additionalProperties:
+            type: string
+        gaps:
+          type: array
+          items:
+            type: string
+        evidence:
+          type: array
+          items:
+            type: string
+    Draft:
+      type: object
+      required:
+        - version
+        - securityId
+        - note
+      properties:
+        version:
+          type: string
+        securityId:
+          type: string
+        note:
+          type: string
+    Device:
+      type: object
+      required:
+        - id
+        - label
+        - kind
+        - expiresAt
+        - revoked
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        kind:
+          type: string
+        expiresAt:
+          type: string
+        revoked:
+          type: boolean
+    DeviceRequest:
+      type: object
+      required:
+        - label
+        - kind
+        - hours
+      properties:
+        label:
+          type: string
+        kind:
+          type: string
+          enum:
+            - DISPLAY
+            - READER
+        hours:
+          type: integer
+          minimum: 1
+          maximum: 720
+    Issued:
+      type: object
+      required:
+        - id
+        - token
+      properties:
+        id:
+          type: string
+        token:
+          type: string
+    Display:
+      type: object
+      required:
+        - version
+        - period
+        - demo
+        - netFen
+        - availableFen
+        - surplusFen
+        - incomplete
+      properties:
+        version:
+          type: string
+        period:
+          type: string
+        demo:
+          type: boolean
+        netFen:
+          type:
+            - string
+            - 'null'
+        availableFen:
+          type:
+            - string
+            - 'null'
+        surplusFen:
+          type:
+            - string
+            - 'null'
+        incomplete:
+          type: boolean
